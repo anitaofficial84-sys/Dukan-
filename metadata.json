@@ -1,0 +1,6 @@
+{
+  "name": "Dukan",
+  "description": "All-in-one retailer app for smart inventory, POS billing, customer khata, suppliers, purchase orders, profit analytics, digital store catalog, and AI assistance.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

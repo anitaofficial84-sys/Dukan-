@@ -1,0 +1,316 @@
+{
+  "entities": {
+    "Product": {
+      "title": "Product",
+      "description": "Retail inventory item with pricing, variants, batch/expiry, and price history.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "Product name (1-120 chars)" },
+        "sku": { "type": "string", "description": "Barcode or SKU code" },
+        "category": { "type": "string", "description": "Product category" },
+        "brand": { "type": "string", "description": "Brand name" },
+        "variant": { "type": "string", "description": "Size, color, or pack variant" },
+        "unit": { "type": "string", "description": "Unit of measure (pcs, kg, L, pkt, box)" },
+        "purchasePrice": { "type": "number", "description": "Cost price per unit" },
+        "sellingPrice": { "type": "number", "description": "Selling price per unit" },
+        "mrp": { "type": "number", "description": "Maximum retail price" },
+        "gstPercent": { "type": "number", "description": "GST tax percentage (0-100)" },
+        "stockQty": { "type": "number", "description": "Available stock quantity" },
+        "minStock": { "type": "number", "description": "Low stock alert threshold" },
+        "damagedQty": { "type": "number", "description": "Damaged or shrinkage stock count" },
+        "batchNo": { "type": "string", "description": "Batch number" },
+        "expiryDate": { "type": "string", "description": "Expiry date YYYY-MM-DD" },
+        "supplierId": { "type": "string", "description": "Preferred supplier document ID" },
+        "supplierName": { "type": "string", "description": "Preferred supplier name" },
+        "priceHistory": { "type": "array", "description": "Recent price history strings (max 20)" },
+        "publishedOnline": { "type": "boolean", "description": "Visible in digital catalogue" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["name", "category", "unit", "purchasePrice", "sellingPrice", "mrp", "gstPercent", "stockQty", "minStock", "damagedQty", "publishedOnline", "createdAt", "updatedAt"]
+    },
+    "Bill": {
+      "title": "Bill",
+      "description": "POS invoice supporting cash, UPI, credit, partial payment, and returns.",
+      "type": "object",
+      "properties": {
+        "billNumber": { "type": "string" },
+        "customerId": { "type": "string" },
+        "customerName": { "type": "string" },
+        "paymentMode": { "type": "string", "enum": ["CASH", "UPI", "CREDIT", "PARTIAL"] },
+        "status": { "type": "string", "enum": ["COMPLETED", "PARTIAL_PAID", "RETURNED", "EXCHANGED"] },
+        "subtotal": { "type": "number" },
+        "discount": { "type": "number" },
+        "taxAmount": { "type": "number" },
+        "totalAmount": { "type": "number" },
+        "paidAmount": { "type": "number" },
+        "dueAmount": { "type": "number" },
+        "totalCost": { "type": "number" },
+        "grossProfit": { "type": "number" },
+        "itemCount": { "type": "integer" },
+        "itemsSummary": { "type": "array" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["billNumber", "customerName", "paymentMode", "status", "subtotal", "discount", "taxAmount", "totalAmount", "paidAmount", "dueAmount", "totalCost", "grossProfit", "itemCount", "itemsSummary", "createdAt", "updatedAt"]
+    },
+    "Customer": {
+      "title": "Customer",
+      "description": "Customer profile with khata balance, loyalty points, and group pricing.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "phone": { "type": "string" },
+        "groupName": { "type": "string", "enum": ["REGULAR", "VIP", "WHOLESALE"] },
+        "discountPercent": { "type": "number" },
+        "totalPurchased": { "type": "number" },
+        "udhaarBalance": { "type": "number" },
+        "loyaltyPoints": { "type": "integer" },
+        "lastReminderNote": { "type": "string" },
+        "lastPurchaseNote": { "type": "string" },
+        "autoReminderEnabled": { "type": "boolean" },
+        "dueDateMillis": { "type": "integer" },
+        "duePeriodDays": { "type": "integer" },
+        "lastAutoReminderAtMillis": { "type": "integer" },
+        "reminderMessageTemplate": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "groupName", "discountPercent", "totalPurchased", "udhaarBalance", "loyaltyPoints", "createdAt", "updatedAt"]
+    },
+    "LedgerEntry": {
+      "title": "LedgerEntry",
+      "description": "Customer khata udhaar or payment history record.",
+      "type": "object",
+      "properties": {
+        "customerId": { "type": "string" },
+        "customerName": { "type": "string" },
+        "entryType": { "type": "string", "enum": ["UDHAAR", "PAYMENT"] },
+        "amount": { "type": "number" },
+        "paymentMode": { "type": "string", "enum": ["CASH", "UPI", "CREDIT"] },
+        "note": { "type": "string" },
+        "dueDays": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["customerId", "customerName", "entryType", "amount", "paymentMode", "createdAt", "updatedAt"]
+    },
+    "Supplier": {
+      "title": "Supplier",
+      "description": "Vendor directory record with outstanding balance.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "phone": { "type": "string" },
+        "category": { "type": "string" },
+        "address": { "type": "string" },
+        "outstandingBalance": { "type": "number" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "outstandingBalance", "createdAt", "updatedAt"]
+    },
+    "PurchaseOrder": {
+      "title": "PurchaseOrder",
+      "description": "Purchase order, goods received note (GRN), or purchase return.",
+      "type": "object",
+      "properties": {
+        "poNumber": { "type": "string" },
+        "supplierId": { "type": "string" },
+        "supplierName": { "type": "string" },
+        "status": { "type": "string", "enum": ["ORDERED", "RECEIVED", "RETURNED"] },
+        "totalAmount": { "type": "number" },
+        "paidAmount": { "type": "number" },
+        "dueAmount": { "type": "number" },
+        "itemCount": { "type": "integer" },
+        "itemsSummary": { "type": "array" },
+        "invoiceRef": { "type": "string" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["poNumber", "supplierId", "supplierName", "status", "totalAmount", "paidAmount", "dueAmount", "itemCount", "itemsSummary", "createdAt", "updatedAt"]
+    },
+    "Expense": {
+      "title": "Expense",
+      "description": "Shop operating expense for net profit calculation.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "category": { "type": "string", "enum": ["RENT", "ELECTRICITY", "SALARY", "TRANSPORT", "PACKAGING", "OTHER"] },
+        "amount": { "type": "number" },
+        "paymentMode": { "type": "string", "enum": ["CASH", "UPI", "CREDIT"] },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "category", "amount", "paymentMode", "createdAt", "updatedAt"]
+    },
+    "StaffMember": {
+      "title": "StaffMember",
+      "description": "Shop staff member with role, permissions, attendance, and sales.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "phone": { "type": "string" },
+        "role": { "type": "string", "enum": ["OWNER", "CASHIER", "STOCK_KEEPER", "HELPER"] },
+        "permissions": { "type": "string" },
+        "attendanceStatus": { "type": "string", "enum": ["PRESENT", "ABSENT", "LEAVE"] },
+        "monthlySalary": { "type": "number" },
+        "salesTotal": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "role", "attendanceStatus", "monthlySalary", "salesTotal", "createdAt", "updatedAt"]
+    },
+    "ShopSettings": {
+      "title": "ShopSettings",
+      "description": "Retailer shop profile, UPI ID, GSTIN, and receipt printer preferences.",
+      "type": "object",
+      "properties": {
+        "shopName": { "type": "string" },
+        "ownerName": { "type": "string" },
+        "phone": { "type": "string" },
+        "address": { "type": "string" },
+        "upiId": { "type": "string" },
+        "gstNumber": { "type": "string" },
+        "printerWidth": { "type": "string", "enum": ["58mm", "80mm"] },
+        "reminderTemplate": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["shopName", "printerWidth", "createdAt", "updatedAt"]
+    },
+    "ReminderLog": {
+      "title": "ReminderLog",
+      "description": "Audit log of automatic SMS and manual WhatsApp udhaar reminders sent to customers.",
+      "type": "object",
+      "properties": {
+        "customerId": { "type": "string" },
+        "customerName": { "type": "string" },
+        "phone": { "type": "string" },
+        "amount": { "type": "number" },
+        "channel": { "type": "string", "enum": ["SMS", "WHATSAPP"] },
+        "status": { "type": "string", "enum": ["SENT", "FAILED", "NO_PERMISSION", "NO_PHONE"] },
+        "message": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["customerId", "customerName", "phone", "amount", "channel", "status", "message", "createdAt", "updatedAt"]
+    },
+    "VerifiedUdhaarAck": {
+      "title": "VerifiedUdhaarAck",
+      "description": "Consent-based credit acknowledgement metadata with immutable itemized snapshot and status lifecycle.",
+      "type": "object",
+      "properties": {
+        "billId": { "type": "string" },
+        "billNumber": { "type": "string" },
+        "billVersion": { "type": "integer" },
+        "customerId": { "type": "string" },
+        "customerName": { "type": "string" },
+        "customerPhone": { "type": "string" },
+        "status": { "type": "string", "enum": ["PENDING", "VERIFIED", "UNVERIFIED", "CUSTOMER_DECLINED", "CANCELLED", "SUPERSEDED"] },
+        "ackMethod": { "type": "string", "enum": ["NONE", "DIGITAL_SIGNATURE", "CUSTOMER_PIN", "OTP_UNAVAILABLE", "CUSTOMER_DECLINED"] },
+        "itemsSnapshotJson": { "type": "string" },
+        "subtotal": { "type": "number" },
+        "discountAmount": { "type": "number" },
+        "taxAmount": { "type": "number" },
+        "totalBillAmount": { "type": "number" },
+        "paidAtBillTime": { "type": "number" },
+        "previousOutstandingBalance": { "type": "number" },
+        "newCreditAmount": { "type": "number" },
+        "consentStatement": { "type": "string" },
+        "signatureRelativePath": { "type": "string" },
+        "signatureSha256": { "type": "string" },
+        "customerAckAtMillis": { "type": "integer" },
+        "shopkeeperUid": { "type": "string" },
+        "shopkeeperEmail": { "type": "string" },
+        "shopkeeperConfirmedAtMillis": { "type": "integer" },
+        "supersedesAckId": { "type": "string" },
+        "supersededByAckId": { "type": "string" },
+        "supersededReason": { "type": "string" },
+        "receiptNumber": { "type": "string" },
+        "notes": { "type": "string" },
+        "idempotencyKey": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["billId", "billNumber", "billVersion", "customerId", "customerName", "status", "ackMethod", "itemsSnapshotJson", "subtotal", "discountAmount", "taxAmount", "totalBillAmount", "paidAtBillTime", "previousOutstandingBalance", "newCreditAmount", "consentStatement", "receiptNumber", "idempotencyKey", "createdAt", "updatedAt"]
+    },
+    "UdhaarDispute": {
+      "title": "UdhaarDispute",
+      "description": "Structured discrepancy/dispute record attached to a Verified Udhaar acknowledgement.",
+      "type": "object",
+      "properties": {
+        "ackId": { "type": "string" },
+        "billId": { "type": "string" },
+        "billNumber": { "type": "string" },
+        "billVersion": { "type": "integer" },
+        "customerId": { "type": "string" },
+        "customerName": { "type": "string" },
+        "category": { "type": "string", "enum": ["QUANTITY_DISPUTE", "AMOUNT_DISPUTE", "INCORRECT_PRODUCT", "TRANSACTION_NOT_RECOGNIZED", "OTHER_CLARIFICATION"] },
+        "status": { "type": "string", "enum": ["OPEN", "UNDER_REVIEW", "RESOLVED", "CLOSED"] },
+        "description": { "type": "string" },
+        "resolutionNotes": { "type": "string" },
+        "openedAtMillis": { "type": "integer" },
+        "resolvedAtMillis": { "type": "integer" },
+        "idempotencyKey": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ackId", "billId", "billNumber", "billVersion", "customerId", "customerName", "category", "status", "description", "openedAtMillis", "idempotencyKey", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Owner-isolated product & inventory catalog."
+    },
+    "/users/{userId}/bills/{billId}": {
+      "schema": { "$ref": "#/entities/Bill" },
+      "description": "Owner-isolated POS invoices and returns."
+    },
+    "/users/{userId}/customers/{customerId}": {
+      "schema": { "$ref": "#/entities/Customer" },
+      "description": "Owner-isolated customer khata records."
+    },
+    "/users/{userId}/ledger/{entryId}": {
+      "schema": { "$ref": "#/entities/LedgerEntry" },
+      "description": "Owner-isolated udhaar and payment ledger entries."
+    },
+    "/users/{userId}/suppliers/{supplierId}": {
+      "schema": { "$ref": "#/entities/Supplier" },
+      "description": "Owner-isolated supplier directory."
+    },
+    "/users/{userId}/purchase_orders/{poId}": {
+      "schema": { "$ref": "#/entities/PurchaseOrder" },
+      "description": "Owner-isolated purchase orders and goods received records."
+    },
+    "/users/{userId}/expenses/{expenseId}": {
+      "schema": { "$ref": "#/entities/Expense" },
+      "description": "Owner-isolated shop expenses."
+    },
+    "/users/{userId}/staff/{staffId}": {
+      "schema": { "$ref": "#/entities/StaffMember" },
+      "description": "Owner-isolated staff roster and attendance."
+    },
+    "/users/{userId}/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/ShopSettings" },
+      "description": "Owner-isolated shop configuration."
+    },
+    "/users/{userId}/reminder_logs/{logId}": {
+      "schema": { "$ref": "#/entities/ReminderLog" },
+      "description": "Owner-isolated immutable udhaar reminder sent history."
+    },
+    "/users/{userId}/udhaar_acknowledgements/{ackId}": {
+      "schema": { "$ref": "#/entities/VerifiedUdhaarAck" },
+      "description": "Owner-isolated Verified Udhaar acknowledgement records."
+    },
+    "/users/{userId}/udhaar_disputes/{disputeId}": {
+      "schema": { "$ref": "#/entities/UdhaarDispute" },
+      "description": "Owner-isolated udhaar dispute audit records."
+    }
+  }
+}

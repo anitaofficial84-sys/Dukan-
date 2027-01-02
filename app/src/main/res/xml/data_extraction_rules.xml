@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   Android Data Extraction Rules for API 31+ (cloud backup & device-to-device transfer).
+   - Cloud backup and device transfer both exclude Room DB (`dukan_smart_local.db` and WAL/SHM)
+     so stale `pending_sync_mutations` outbox entries are never replayed unexpectedly.
+   - Excludes `dukan_media` from cloud backup (25 MB quota) and excludes Keystore-bound files
+     because Android Keystore hardware keys never transfer across devices.
+   - Full photo + notebook + metadata transfer is handled via passphrase-encrypted `.dukanbak` archives.
+-->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="sharedpref" path="dukan_retail_ops_prefs.xml" />
+        <exclude domain="sharedpref" path="dukan_order_list_prefs.xml" />
+        <exclude domain="sharedpref" path="dukan_upi_payment_prefs.xml" />
+        <exclude domain="database" path="dukan_smart_local.db" />
+        <exclude domain="database" path="dukan_smart_local.db-wal" />
+        <exclude domain="database" path="dukan_smart_local.db-shm" />
+        <exclude domain="file" path="dukan_media" />
+        <exclude domain="file" path="dukan_keystore_encrypted" />
+        <exclude domain="sharedpref" path="dukan_photo_recognition_cache.xml" />
+        <exclude domain="sharedpref" path="dukan_reminder_prefs.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="sharedpref" path="dukan_retail_ops_prefs.xml" />
+        <exclude domain="sharedpref" path="dukan_order_list_prefs.xml" />
+        <exclude domain="sharedpref" path="dukan_upi_payment_prefs.xml" />
+        <exclude domain="database" path="dukan_smart_local.db" />
+        <exclude domain="database" path="dukan_smart_local.db-wal" />
+        <exclude domain="database" path="dukan_smart_local.db-shm" />
+        <exclude domain="file" path="dukan_media" />
+        <exclude domain="file" path="dukan_keystore_encrypted" />
+        <exclude domain="sharedpref" path="dukan_photo_recognition_cache.xml" />
+        <exclude domain="sharedpref" path="dukan_reminder_prefs.xml" />
+    </device-transfer>
+</data-extraction-rules>

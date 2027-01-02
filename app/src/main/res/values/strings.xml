@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">Dukan</string>
+    <string name="upi_notification_service_label">Dukan Smart UPI Payment Detection</string>
+    <string name="sinchan_notification_channel">Sinchan Voice Listening</string>
+    <string name="sinchan_notification_title">Sinchan is listening for wake phrase</string>
+    <string name="sinchan_notification_text">Microphone active (on-device, no raw audio saved). Tap Stop to disable.</string>
+</resources>

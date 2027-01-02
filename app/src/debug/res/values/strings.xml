@@ -1,0 +1,30 @@
+<resources>
+    <string name="app_check_debug_title">App Check Debug Token</string>
+    <string name="app_check_debug_badge">DEBUG ONLY</string>
+    <string name="app_check_debug_card_title">App Check Debug Token</string>
+    <string name="app_check_debug_card_subtitle">View &amp; copy the debug secret without Logcat</string>
+    <string name="app_check_debug_auth_button">App Check Debug Token</string>
+    <string name="app_check_debug_inline_button">Open App Check Debug Token</string>
+    <string name="app_check_debug_section_token">Current Debug Secret</string>
+    <string name="app_check_debug_not_generated">No debug token has been generated yet. Tap Refresh to trigger Firebase App Check initialization.</string>
+    <string name="app_check_debug_copy">Copy Token</string>
+    <string name="app_check_debug_copied">Token Copied</string>
+    <string name="app_check_debug_copied_toast">App Check debug token copied to clipboard</string>
+    <string name="app_check_debug_refresh">Refresh Status</string>
+    <string name="app_check_debug_refreshing">Checking…</string>
+    <string name="app_check_debug_status_verified">Verified</string>
+    <string name="app_check_debug_status_rejected">Needs Registration</string>
+    <string name="app_check_debug_status_checking">Checking</string>
+    <string name="app_check_debug_status_idle">Ready</string>
+    <string name="app_check_debug_source_label">Token Source</string>
+    <string name="app_check_debug_source_intent">Loaded from launch Intent</string>
+    <string name="app_check_debug_source_local">Generated locally on this device</string>
+    <string name="app_check_debug_source_none">Waiting for initialization</string>
+    <string name="app_check_debug_guide_title">How to Register This Token</string>
+    <string name="app_check_debug_guide_step_1">1. Tap Copy Token above to copy the UUID secret.</string>
+    <string name="app_check_debug_guide_step_2">2. Open Firebase Console → App Check → Apps → your Android app → Manage debug tokens.</string>
+    <string name="app_check_debug_guide_step_3">3. Add the token, save, then return here and tap Refresh Status.</string>
+    <string name="app_check_debug_release_notice">This screen and all debug token utilities exist only in the debug build variant. They are completely excluded from release builds.</string>
+    <string name="app_check_debug_back_cd">Back</string>
+    <string name="app_check_debug_error_title">Verification Error Details</string>
+</resources>

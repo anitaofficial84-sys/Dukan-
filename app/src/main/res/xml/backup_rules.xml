@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   Android Auto Backup rules for API <= 30.
+   - Explicitly includes only small, non-Keystore-bound shop configuration/state prefs.
+   - Excludes Room DB (`dukan_smart_local.db` and WAL/SHM) so stale `pending_sync_mutations`
+     outbox rows are never resurrected after reinstall or cross-device restore.
+   - Excludes `dukan_media` (avoids 25 MB Auto Backup quota overflow; use encrypted .dukanbak).
+   - Excludes Keystore-bound encrypted files and Firebase auth/AppCheck/FCM prefs.
+-->
+<full-backup-content>
+    <exclude domain="sharedpref" path="dukan_retail_ops_prefs.xml" />
+    <exclude domain="sharedpref" path="dukan_order_list_prefs.xml" />
+    <exclude domain="sharedpref" path="dukan_upi_payment_prefs.xml" />
+    <exclude domain="database" path="dukan_smart_local.db" />
+    <exclude domain="database" path="dukan_smart_local.db-wal" />
+    <exclude domain="database" path="dukan_smart_local.db-shm" />
+    <exclude domain="file" path="dukan_media" />
+    <exclude domain="file" path="dukan_keystore_encrypted" />
+    <exclude domain="sharedpref" path="dukan_photo_recognition_cache.xml" />
+    <exclude domain="sharedpref" path="dukan_reminder_prefs.xml" />
+</full-backup-content>
