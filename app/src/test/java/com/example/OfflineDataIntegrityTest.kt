@@ -44,6 +44,7 @@ import java.io.File
 private class FakeRemoteMutationGateway : RemoteMutationGateway {
     var waitResult: Boolean = true
     val serverDocs = mutableSetOf<String>()
+    val unknownServerDocs = mutableSetOf<String>()
     val replayedKeys = mutableListOf<String>()
     var replayOutcomeByKey: (PendingSyncMutationEntity) -> Result<RemoteDispatchOutcome> = { m ->
         Result.success(
@@ -61,7 +62,11 @@ private class FakeRemoteMutationGateway : RemoteMutationGateway {
         uid: String,
         collection: String,
         docId: String
-    ): Boolean? = "$collection/$docId" in serverDocs
+    ): Boolean? {
+        val path = "$collection/$docId"
+        if (path in unknownServerDocs) return null
+        return path in serverDocs
+    }
 
     override suspend fun replayMutation(
         uid: String,
@@ -534,6 +539,60 @@ class OfflineDataIntegrityTest {
             assertTrue(updatedTxs.none { it.bankVerified })
         } finally {
             db2.close()
+        }
+    }
+
+    @Test
+    fun dispatchedMutation_unknownRemoteOutcome_neverReplaysUntilServerConfirmsAbsence() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(context, SmartLocalDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            val uid = "shop_unknown_outcome"
+            val docId = "bill_ambiguous_1"
+            val key = IdempotencyKeys.forBill(docId)
+            val gateway = FakeRemoteMutationGateway().apply {
+                waitResult = false
+                unknownServerDocs += "bills/$docId"
+            }
+            val coordinator = OfflineMutationCoordinator(
+                pendingSyncDao = db.pendingSyncDao(),
+                gateway = gateway,
+                userId = uid,
+                isNetworkAvailable = { true }
+            )
+            coordinator.tryReserveMutation(
+                PendingSyncMutationEntity(
+                    idempotencyKey = key,
+                    userId = uid,
+                    operationType = MutationOpType.CREATE_BILL,
+                    targetEntityType = "BILL",
+                    targetEntityId = docId,
+                    payloadJson = "{}",
+                    syncStatus = SyncStatus.LOCAL_QUEUED,
+                    firestoreDispatched = true,
+                    bankVerified = false
+                )
+            )
+
+            // A flush timeout is inconclusive: replay could duplicate a bill already accepted by Firestore.
+            assertEquals(0, coordinator.syncPending())
+            assertTrue(gateway.replayedKeys.isEmpty())
+            assertTrue(db.pendingSyncDao().getByKey(key)!!.firestoreDispatched)
+
+            // Even after the flush completes, an unavailable server read must not be treated as absence.
+            gateway.waitResult = true
+            assertEquals(0, coordinator.syncPending())
+            assertTrue(gateway.replayedKeys.isEmpty())
+            assertTrue(db.pendingSyncDao().getByKey(key)!!.firestoreDispatched)
+
+            // Replay becomes safe only after the server explicitly confirms the document is absent.
+            gateway.unknownServerDocs.clear()
+            assertEquals(1, coordinator.syncPending())
+            assertEquals(listOf(key), gateway.replayedKeys)
+            assertEquals(SyncStatus.SYNCED, db.pendingSyncDao().getByKey(key)!!.syncStatus)
+        } finally {
+            db.close()
         }
     }
 

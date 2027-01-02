@@ -34,6 +34,8 @@ import com.example.core.VerifiedUdhaarEngine
 import com.example.data.AppPrivateImageStore
 import com.example.data.Bill
 import com.example.data.Customer
+import com.example.data.CustomerTransactionRecord
+import com.example.data.LedgerEntry
 import com.example.data.PendingSyncMutationEntity
 import com.example.data.Product
 import com.example.data.RefundRecord
@@ -202,6 +204,134 @@ class Phase11VerifiedUdhaarTest {
             shopkeeperConfirmedAtMillis = 123456L
         )
         assertTrue(missingSig.isFailure)
+    }
+
+    @Test
+    fun createAcknowledgementRecord_rejectsNonFiniteAndNegativeFinancialInputs() {
+        val customer = Customer(id = "cust_validation", name = "Validation Customer")
+        fun create(
+            subtotal: Double = 10.0,
+            paidAtBillTime: Double = 0.0,
+            newCreditAmount: Double = 10.0,
+            items: List<UdhaarItemSnapshot> = emptyList()
+        ) = VerifiedUdhaarEngine.createAcknowledgementRecord(
+            ackId = "ack_validation",
+            userId = "shop_validation",
+            billId = "bill_validation",
+            billNumber = "INV-VALIDATION",
+            customer = customer,
+            items = items,
+            subtotal = subtotal,
+            discountAmount = 0.0,
+            taxAmount = 0.0,
+            totalBillAmount = 10.0,
+            paidAtBillTime = paidAtBillTime,
+            previousOutstandingBalance = 0.0,
+            newCreditAmount = newCreditAmount,
+            ackMethod = UdhaarAckMethod.NONE,
+            customerAcknowledged = false,
+            customerDeclined = false
+        )
+
+        assertTrue(create(newCreditAmount = Double.NaN).isFailure)
+        assertTrue(create(subtotal = Double.POSITIVE_INFINITY).isFailure)
+        assertTrue(create(paidAtBillTime = -1.0).isFailure)
+        assertTrue(
+            create(items = listOf(UdhaarItemSnapshot("p1", "Invalid qty", "", "pcs", Double.NaN, 2.0, 0.0, 2.0))).isFailure
+        )
+    }
+
+    @Test
+    fun reconcileSummary_doesNotDoubleCountLedgerRowsMirroredAsCustomerTransactions() {
+        val customer = Customer(id = "cust_dedup", name = "Raju", udhaarBalance = 50.0)
+        val record = VerifiedUdhaarEngine.createAcknowledgementRecord(
+            ackId = "ack_dedup",
+            userId = "shop_dedup",
+            billId = "bill_dedup",
+            billNumber = "INV-DEDUP",
+            customer = customer,
+            items = emptyList(),
+            subtotal = 100.0,
+            discountAmount = 0.0,
+            taxAmount = 0.0,
+            totalBillAmount = 100.0,
+            paidAtBillTime = 0.0,
+            previousOutstandingBalance = 0.0,
+            newCreditAmount = 100.0,
+            ackMethod = UdhaarAckMethod.NONE,
+            customerAcknowledged = false,
+            customerDeclined = false,
+            saveAsUnverified = true,
+            shopkeeperUid = "shop_dedup",
+            shopkeeperConfirmedAtMillis = 100L
+        ).getOrThrow()
+        val txMirror = CustomerTransactionRecord(
+            id = "tx_led_payment_1",
+            sourceKey = "ledger:payment_1",
+            customerId = customer.id,
+            customerName = customer.name,
+            billId = record.billId,
+            billNumber = record.billNumber,
+            txType = "PAYMENT",
+            paidAmount = 50.0
+        )
+        val ledgerRow = LedgerEntry(
+            id = "payment_1",
+            customerId = customer.id,
+            customerName = customer.name,
+            entryType = "PAYMENT",
+            amount = 50.0,
+            paymentMode = "CASH",
+            note = "Payment for ${record.billNumber}"
+        )
+
+        val summary = VerifiedUdhaarEngine.reconcileSummary(
+            record = record,
+            allRecords = listOf(record),
+            bills = emptyList(),
+            customers = listOf(customer),
+            refunds = emptyList(),
+            disputes = emptyList(),
+            ledger = listOf(ledgerRow),
+            customerTransactions = listOf(txMirror)
+        )
+        assertEquals(50.0, summary.paidSinceBill, 0.01)
+        assertEquals(50.0, summary.currentBillRemainingDue, 0.01)
+    }
+
+    @Test
+    fun createDisputeRecord_rejectsAcknowledgementFromAnotherShop() {
+        val customer = Customer(id = "cust_owner", name = "Owner Customer")
+        val foreignRecord = VerifiedUdhaarEngine.createAcknowledgementRecord(
+            ackId = "ack_foreign",
+            userId = "shop_a",
+            billId = "bill_foreign",
+            billNumber = "INV-FOREIGN",
+            customer = customer,
+            items = emptyList(),
+            subtotal = 10.0,
+            discountAmount = 0.0,
+            taxAmount = 0.0,
+            totalBillAmount = 10.0,
+            paidAtBillTime = 0.0,
+            previousOutstandingBalance = 0.0,
+            newCreditAmount = 10.0,
+            ackMethod = UdhaarAckMethod.NONE,
+            customerAcknowledged = false,
+            customerDeclined = false,
+            saveAsUnverified = true,
+            shopkeeperUid = "shop_a",
+            shopkeeperConfirmedAtMillis = 100L
+        ).getOrThrow()
+
+        val result = VerifiedUdhaarEngine.createDisputeRecord(
+            disputeId = "dispute_cross_shop",
+            userId = "shop_b",
+            record = foreignRecord,
+            category = UdhaarDisputeCategory.OTHER_CLARIFICATION,
+            description = "Cross-shop record test"
+        )
+        assertTrue(result.isFailure)
     }
 
     @Test

@@ -855,23 +855,35 @@ class OfflineMutationCoordinator(
         var syncedCount = 0
         try {
             val hasDispatched = pending.any { it.firestoreDispatched }
-            if (hasDispatched) {
+            // A timeout is NOT proof that a dispatched write was rejected by the server.
+            // Never replay a possibly-committed financial mutation while its outcome is unknown.
+            val dispatchedWritesFlushed = if (hasDispatched) {
                 gateway.waitForPendingRemoteWrites()
-            }
+            } else true
 
             val now = nowMillis()
             for (item in pending) {
                 if (!forceRetryAll && item.syncStatus == SyncStatus.FAILED && item.nextRetryAtMillis > now) {
                     continue
                 }
-                val alreadyOnServer = if (item.firestoreDispatched) {
-                    verifyDispatchedItemOnServer(item)
-                } else false
-
-                if (alreadyOnServer) {
-                    markSynced(item.idempotencyKey)
-                    syncedCount++
-                    continue
+                if (item.firestoreDispatched) {
+                    if (!dispatchedWritesFlushed) {
+                        markDispatchedPending(item.idempotencyKey)
+                        continue
+                    }
+                    when (verifyDispatchedItemOnServer(item)) {
+                        true -> {
+                            markSynced(item.idempotencyKey)
+                            syncedCount++
+                            continue
+                        }
+                        null -> {
+                            // Server read failed or timed out. Preserve dispatched state for later verification.
+                            markDispatchedPending(item.idempotencyKey)
+                            continue
+                        }
+                        false -> Unit // Server explicitly confirmed absence; replay is now safe.
+                    }
                 }
 
                 pendingSyncDao.updateAttemptState(
@@ -915,77 +927,91 @@ class OfflineMutationCoordinator(
         syncedCount
     }
 
-    private suspend fun verifyDispatchedItemOnServer(item: PendingSyncMutationEntity): Boolean {
+    private suspend fun verifyDispatchedItemOnServer(item: PendingSyncMutationEntity): Boolean? {
         return when (item.operationType) {
             MutationOpType.CREATE_BILL -> {
-                if (item.targetEntityId.isBlank()) false
+                if (item.targetEntityId.isBlank()) null
                 else gateway.checkDocumentSyncedOnServer(userId, "bills", item.targetEntityId) == true
             }
             MutationOpType.RECORD_BILL_PAYMENT,
             MutationOpType.KHATA_ENTRY -> {
                 val ledId = OfflineMutationPayloadCodec.decodeStringList(item.secondaryEntityIdsJson).firstOrNull()
                     ?: item.targetEntityId
-                if (ledId.isBlank()) false
+                if (ledId.isBlank()) null
                 else gateway.checkDocumentSyncedOnServer(userId, "ledger", ledId) == true
             }
             MutationOpType.NOTEBOOK_IMPORT -> {
                 val ledIds = OfflineMutationPayloadCodec.decodeStringList(item.secondaryEntityIdsJson)
                 if (ledIds.isEmpty()) true
-                else ledIds.all { gateway.checkDocumentSyncedOnServer(userId, "ledger", it) == true }
+                else {
+                    val states = ledIds.map { gateway.checkDocumentSyncedOnServer(userId, "ledger", it) }
+                    when {
+                        states.any { it == null } -> null
+                        states.any { it == false } -> false
+                        else -> true
+                    }
+                }
             }
             MutationOpType.RETURN_EXCHANGE_BILL -> {
                 // If bill status updated / reversal synced, waitForPendingRemoteWrites returning true + server doc check confirms
-                if (item.targetEntityId.isBlank()) false
+                if (item.targetEntityId.isBlank()) null
                 else gateway.checkDocumentSyncedOnServer(userId, "bills", item.targetEntityId) == true
             }
             MutationOpType.SAVE_PRODUCT -> {
-                if (item.targetEntityId.isBlank()) false
+                if (item.targetEntityId.isBlank()) null
                 else gateway.checkDocumentSyncedOnServer(userId, "products", item.targetEntityId) == true
             }
             MutationOpType.DELETE_PRODUCT -> {
-                if (item.targetEntityId.isBlank()) true
-                else gateway.checkDocumentSyncedOnServer(userId, "products", item.targetEntityId) == false
+                if (item.targetEntityId.isBlank()) null
+                else gateway.checkDocumentSyncedOnServer(userId, "products", item.targetEntityId)?.not()
             }
             MutationOpType.BULK_SAVE_PRODUCTS -> {
                 val prodIds = OfflineMutationPayloadCodec.decodeStringList(item.secondaryEntityIdsJson)
                 if (prodIds.isEmpty()) true
-                else prodIds.all { gateway.checkDocumentSyncedOnServer(userId, "products", it) == true }
+                else {
+                    val states = prodIds.map { gateway.checkDocumentSyncedOnServer(userId, "products", it) }
+                    when {
+                        states.any { it == null } -> null
+                        states.any { it == false } -> false
+                        else -> true
+                    }
+                }
             }
             MutationOpType.SAVE_CUSTOMER -> {
-                if (item.targetEntityId.isBlank()) false
+                if (item.targetEntityId.isBlank()) null
                 else gateway.checkDocumentSyncedOnServer(userId, "customers", item.targetEntityId) == true
             }
             MutationOpType.SAVE_SUPPLIER -> {
-                if (item.targetEntityId.isBlank()) false
+                if (item.targetEntityId.isBlank()) null
                 else gateway.checkDocumentSyncedOnServer(userId, "suppliers", item.targetEntityId) == true
             }
             MutationOpType.CREATE_PO -> {
-                if (item.targetEntityId.isBlank()) false
+                if (item.targetEntityId.isBlank()) null
                 else gateway.checkDocumentSyncedOnServer(userId, "purchase_orders", item.targetEntityId) == true
             }
             MutationOpType.SAVE_EXPENSE -> {
-                if (item.targetEntityId.isBlank()) false
+                if (item.targetEntityId.isBlank()) null
                 else gateway.checkDocumentSyncedOnServer(userId, "expenses", item.targetEntityId) == true
             }
             MutationOpType.SAVE_STAFF -> {
-                if (item.targetEntityId.isBlank()) false
+                if (item.targetEntityId.isBlank()) null
                 else gateway.checkDocumentSyncedOnServer(userId, "staff", item.targetEntityId) == true
             }
             MutationOpType.SAVE_SETTINGS -> {
-                gateway.checkDocumentSyncedOnServer(userId, "settings", "shop_profile") == true
+                gateway.checkDocumentSyncedOnServer(userId, "settings", "shop_profile")
             }
             MutationOpType.SAVE_UDHAAR_ACK -> {
-                if (item.targetEntityId.isBlank()) false
+                if (item.targetEntityId.isBlank()) null
                 else gateway.checkDocumentSyncedOnServer(userId, "udhaar_acknowledgements", item.targetEntityId) == true
             }
             MutationOpType.SAVE_UDHAAR_DISPUTE -> {
-                if (item.targetEntityId.isBlank()) false
+                if (item.targetEntityId.isBlank()) null
                 else gateway.checkDocumentSyncedOnServer(userId, "udhaar_disputes", item.targetEntityId) == true
             }
             else -> {
                 // Updates on existing docs (ADJUST_STOCK, UPDATE_PO_STATUS, SUPPLIER_PAYMENT, etc.)
                 // Verified once waitForPendingRemoteWrites() succeeds above
-                gateway.waitForPendingRemoteWrites(timeoutMs = 1_500L)
+                if (gateway.waitForPendingRemoteWrites(timeoutMs = 1_500L)) true else null
             }
         }
     }

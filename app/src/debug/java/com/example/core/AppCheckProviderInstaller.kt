@@ -161,19 +161,14 @@ internal fun installVariantAppCheckProvider(context: Context, intent: Intent?) {
         }
         .addOnFailureListener { e ->
             DebugAppCheckStore.syncFromPrefs(prefs)
-            val storedSecret = prefs.getString(DEBUG_SECRET_KEY, null)
             val detail = e.localizedMessage?.takeIf { it.isNotBlank() }
                 ?: "Debug token was rejected by Firebase App Check."
             DebugAppCheckStore.updateVerification(DebugVerificationState.Rejected(detail))
             Log.e(
                 TAG,
-                "App Check debug token rejected. Register the debug secret in Firebase Console " +
-                    "(App Check > Apps > Manage debug tokens). " +
-                    "Find it in Logcat under tag 'DebugAppCheckProvider' or below.",
+                "App Check debug token rejected. Register the token using the debug-only App Check screen " +
+                    "in Firebase Console (App Check > Apps > Manage debug tokens).",
                 e
             )
-            if (!storedSecret.isNullOrBlank()) {
-                Log.i(TAG, "Current App Check debug token: $storedSecret")
-            }
         }
 }

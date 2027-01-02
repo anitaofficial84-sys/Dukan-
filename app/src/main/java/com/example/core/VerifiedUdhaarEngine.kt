@@ -153,6 +153,21 @@ object VerifiedUdhaarEngine {
         if (customer.id.isBlank()) {
             return Result.failure(IllegalArgumentException("Verified Udhaar requires a linked customer."))
         }
+        val monetaryInputs = listOf(
+            subtotal, discountAmount, taxAmount, totalBillAmount,
+            paidAtBillTime, previousOutstandingBalance, newCreditAmount
+        )
+        if (monetaryInputs.any { !it.isFinite() || it < 0.0 }) {
+            return Result.failure(IllegalArgumentException("Udhaar amounts must be finite, non-negative numbers."))
+        }
+        if (items.any { item ->
+                !item.qty.isFinite() || item.qty <= 0.0 ||
+                    !item.unitPrice.isFinite() || item.unitPrice < 0.0 ||
+                    !item.gstPercent.isFinite() || item.gstPercent !in 0.0..100.0 ||
+                    !item.lineTotal.isFinite() || item.lineTotal < 0.0
+            }) {
+            return Result.failure(IllegalArgumentException("Udhaar item quantities, prices, and GST must be valid finite values."))
+        }
         if (newCreditAmount <= 0.01) {
             return Result.failure(IllegalArgumentException("Credit amount must be greater than ₹0."))
         }
@@ -347,20 +362,28 @@ object VerifiedUdhaarEngine {
             }
         } else {
             // If linked bill not loaded (e.g. historical local record), derive from ledger/tx payments for that customer if exact bill ref exists
-            val matchedPayments = customerTransactions
-                .filter {
-                    it.customerId == record.customerId &&
-                        it.txType == "PAYMENT" &&
-                        (record.billId.isNotBlank() && it.billId == record.billId)
-                }
-                .sumOf { it.paidAmount.coerceAtLeast(0.0) } +
-                ledger.filter {
-                    it.customerId == record.customerId &&
-                        it.entryType.equals("PAYMENT", true) &&
-                        !it.note.startsWith("Reversal for", true) &&
-                        record.billNumber.isNotBlank() &&
-                        it.note.contains(record.billNumber, ignoreCase = true)
-                }.sumOf { it.amount.coerceAtLeast(0.0) }
+            val matchedTransactions = customerTransactions.filter {
+                it.customerId == record.customerId &&
+                    it.txType == "PAYMENT" &&
+                    record.billId.isNotBlank() && it.billId == record.billId
+            }
+            // CustomerTransactionRecord is the local mirror of the same ledger document.
+            // Count the Firestore ledger row only when no local mirror references its stable ID.
+            val mirroredLedgerIds = matchedTransactions.mapNotNull { tx ->
+                tx.sourceKey.takeIf { it.startsWith("ledger:") }
+                    ?.removePrefix("ledger:")
+                    ?.takeIf(String::isNotBlank)
+            }.toSet()
+            val ledgerOnlyPayments = ledger.filter {
+                it.customerId == record.customerId &&
+                    it.entryType.equals("PAYMENT", true) &&
+                    !it.note.startsWith("Reversal for", true) &&
+                    record.billNumber.isNotBlank() &&
+                    it.note.contains(record.billNumber, ignoreCase = true) &&
+                    it.id !in mirroredLedgerIds
+            }
+            val matchedPayments = matchedTransactions.sumOf { it.paidAmount.coerceAtLeast(0.0) } +
+                ledgerOnlyPayments.sumOf { it.amount.coerceAtLeast(0.0) }
             paidSinceBill = roundTwo(matchedPayments)
             currentBillRemainingDue = roundTwo((origCredit - paidSinceBill - billRefundCreditReversed).coerceAtLeast(0.0))
         }
@@ -498,6 +521,9 @@ object VerifiedUdhaarEngine {
     ): Result<UdhaarDisputeEntity> {
         if (userId.isBlank()) {
             return Result.failure(IllegalStateException("Authenticated session required."))
+        }
+        if (record.userId != userId) {
+            return Result.failure(IllegalArgumentException("Acknowledgement belongs to a different shop account."))
         }
         val cleanDesc = description.trim()
         if (cleanDesc.length < 3) {
